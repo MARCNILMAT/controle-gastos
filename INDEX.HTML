@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Gastos</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563EB">
+    <link rel="apple-touch-icon" href="icone-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Define a fonte Inter como padrão */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Ajuste para o gráfico não estourar o contêiner */
+        #grafico-container {
+            position: relative;
+            height: 300px; /* Altura fixa para o gráfico */
+            width: 100%;
+        }
+        /* Custom scrollbar */
+        .overflow-y-auto::-webkit-scrollbar {
+            width: 6px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+            background: #c5c5c5;
+            border-radius: 10px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        /* Ajuste para input de data */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased">
+
+    <div class="container mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+        
+        <header class="mb-8">
+            <div class="flex items-center justify-center">
+                <h1 class="text-3xl sm:text-4xl font-bold text-blue-700">
+                    Meu Controle de Gastos
+                </h1>
+            </div>
+            <p class="text-center text-gray-500 mt-2">
+                Uma visão geral e simples das suas finanças.
+            </p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <div class="lg:col-span-1 space-y-6">
+
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Renda e Ações</h2>
+                    <form id="form-renda" class="flex items-center gap-3">
+                        <div class="flex-grow">
+                            <label for="renda" class="sr-only">Valor da Renda (R$)</label>
+                            <input type="number" id="renda" name="renda" step="0.01" min="0" 
+                                placeholder="R$ 0,00"
+                                class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <button type="submit"
+                            class="bg-green-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-200">
+                            Salvar
+                        </button>
+                    </form>
+                    <hr class="my-4">
+                    <button id="btn-limpar-dados" class="w-full text-sm bg-red-100 text-red-700 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2 transition duration-200">
+                        Limpar Todos os Dados
+                    </button>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Adicionar Novo Gasto</h2>
+                    <form id="form-gasto" class="space-y-4">
+                        <div>
+                            <label for="descricao" class="block text-sm font-medium text-gray-600">Descrição</label>
+                            <input type="text" id="descricao" name="descricao"
+                                class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="valor" class="block text-sm font-medium text-gray-600">Valor (R$)</label>
+                                <input type="number" id="valor" name="valor" step="0.01" min="0.01"
+                                    class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="data" class="block text-sm font-medium text-gray-600">Data</label>
+                                <input type="date" id="data" name="data"
+                                    class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="categoria" class="block text-sm font-medium text-gray-600">Categoria</label>
+                            <select id="categoria" name="categoria"
+                                class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                                <option value="" disabled selected>Escolha uma categoria...</option>
+                                </select>
+                        </div>
+                        
+                        <button type="submit"
+                            class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200">
+                            Adicionar
+                        </button>
+                        <p id="form-erro" class="text-red-600 text-sm text-center hidden"></p>
+                    </form>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+                        <h2 class="text-lg font-semibold text-gray-600">Gasto (Mês)</h2>
+                        <p id="total-display" class="text-3xl font-bold text-red-600 mt-2">
+                            R$ 0,00
+                        </p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+                        <h2 class="text-lg font-semibold text-gray-600">Saldo (Mês)</h2>
+                        <p id="saldo-display" class="text-3xl font-bold text-green-600 mt-2">
+                            R$ 0,00
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+                
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Gastos por Categoria (Mês)</h2>
+                    <div id="grafico-container">
+                        <canvas id="grafico-categorias"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">Filtros</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="filtro-mes" class="block text-sm font-medium text-gray-600">Mês</label>
+                            <select id="filtro-mes" class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                                </select>
+                        </div>
+                        <div>
+                            <label for="filtro-ano" class="block text-sm font-medium text-gray-600">Ano</label>
+                            <select id="filtro-ano" class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                                </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                        <h2 class="text-xl font-semibold text-gray-700">Histórico de Gastos (Mês)</h2>
+                        <div class="flex gap-2">
+                            <button id="btn-exportar-pdf" class="text-sm bg-purple-100 text-purple-700 font-semibold py-2 px-3 rounded-lg shadow-sm hover:bg-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-offset-2 transition duration-200">
+                                Exportar PDF
+                            </button>
+                            <button id="btn-gerenciar-categorias" class="text-sm bg-gray-200 text-gray-700 font-semibold py-2 px-3 rounded-lg shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition duration-200">
+                                Gerenciar Categorias
+                            </button>
+                        </div>
+                    </div>
+                    <div class="max-h-80 overflow-y-auto pr-2">
+                        <ul id="lista-gastos" class="space-y-3">
+                            <li id="lista-vazia" class="text-center text-gray-400 py-4">Nenhum gasto adicionado ainda.</li>
+                            </ul>
+                    </div>
+                </div>
+
+            </div>
+            
+        </div> </div> <div id="modal-edit" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div id="modal-backdrop-edit" class="absolute inset-0"></div>
+        <div class="bg-white p-6 rounded-xl shadow-2xl z-10 w-full max-w-md">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">Editar Gasto</h2>
+            
+            <form id="form-edit" class="space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label for="descricao-edit" class="block text-sm font-medium text-gray-600">Descrição</label>
+                    <input type="text" id="descricao-edit" name="descricao-edit"
+                        class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="valor-edit" class="block text-sm font-medium text-gray-600">Valor (R$)</label>
+                        <input type="number" id="valor-edit" name="valor-edit" step="0.01" min="0.01"
+                            class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="data-edit" class="block text-sm font-medium text-gray-600">Data</label>
+                        <input type="date" id="data-edit" name="data-edit"
+                            class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+                
+                <div>
+                    <label for="categoria-edit" class="block text-sm font-medium text-gray-600">Categoria</label>
+                    <select id="categoria-edit" name="categoria-edit"
+                        class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                        </select>
+                </div>
+                
+                <p id="form-edit-erro" class="text-red-600 text-sm text-center hidden"></p>
+
+                <div class="flex justify-between items-center pt-4">
+                    <button type="button" id="btn-delete-gasto"
+                        class="bg-red-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition duration-200">
+                        Excluir
+                    </button>
+                    <div class="flex gap-3">
+                         <button type="button" id="btn-cancel-edit"
+                            class="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition duration-200">
+                            Cancelar
+                        </button>
+                        <button type="submit"
+                            class="bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200">
+                            Salvar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modal-categorias" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div id="modal-backdrop-categorias" class="absolute inset-0"></div>
+        <div class="bg-white p-6 rounded-xl shadow-2xl z-10 w-full max-w-md">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">Gerenciar Categorias</h2>
+            
+            <form id="form-add-categoria" class="flex items-center gap-3 mb-4">
+                <input type="text" id="nova-categoria" placeholder="Nova categoria..." class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <button type="submit" class="bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200">
+                    Adicionar
+                </button>
+            </form>
+
+            <p id="categoria-erro" class="text-red-600 text-sm text-center hidden mb-2"></p>
+            
+            <h3 class="text-lg font-medium text-gray-600 mb-2">Categorias Atuais</h3>
+            <div class="max-h-60 overflow-y-auto pr-2">
+                <ul id="lista-categorias" class="space-y-2">
+                    </ul>
+            </div>
+
+            <button type="button" id="btn-fechar-categorias" class="mt-6 w-full bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition duration-200">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <div id="modal-confirm-reset" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div id="modal-backdrop-reset" class="absolute inset-0"></div>
+        <div class="bg-white p-6 rounded-xl shadow-2xl z-10 w-full max-w-sm">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">Confirmar Ação</h2>
+            <p class="text-gray-600 mb-6">Tem certeza que deseja apagar todos os dados (renda, gastos e categorias)? Essa ação não pode ser desfeita.</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" id="btn-cancel-reset" class="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition duration-200">
+                    Cancelar
+                </button>
+                <button type="button" id="btn-confirm-reset" class="bg-red-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition duration-200">
+                    Confirmar e Apagar
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Referências do DOM ---
+            const formRenda = document.getElementById('form-renda');
+            const inputRenda = document.getElementById('renda');
+            const btnLimparDados = document.getElementById('btn-limpar-dados');
+
+            const formGasto = document.getElementById('form-gasto');
+            const inputDescricao = document.getElementById('descricao');
+            const inputValor = document.getElementById('valor');
+            const inputData = document.getElementById('data');
+            const selectCategoria = document.getElementById('categoria');
+            const formErro = document.getElementById('form-erro');
+            
+            const totalDisplay = document.getElementById('total-display');
+            const saldoDisplay = document.getElementById('saldo-display');
+            const listaGastosEl = document.getElementById('lista-gastos');
+            const listaVaziaEl = document.getElementById('lista-vazia');
+            
+            const filtroMesEl = document.getElementById('filtro-mes');
+            const filtroAnoEl = document.getElementById('filtro-ano');
+            
+            const btnExportarPdf = document.getElementById('btn-exportar-pdf'); // Novo botão PDF
+            const ctx = document.getElementById('grafico-categorias').getContext('2d');
+
+            // Modal de Edição
+            const modalEdit = document.getElementById('modal-edit');
+            const modalBackdropEdit = document.getElementById('modal-backdrop-edit');
+            const formEdit = document.getElementById('form-edit');
+            const inputEditId = document.getElementById('edit-id');
+            const inputEditDescricao = document.getElementById('descricao-edit');
+            const inputEditValor = document.getElementById('valor-edit');
+            const inputEditData = document.getElementById('data-edit');
+            const inputEditCategoria = document.getElementById('categoria-edit');
+            const formEditErro = document.getElementById('form-edit-erro');
+            const btnCancelEdit = document.getElementById('btn-cancel-edit');
+            const btnDeleteGasto = document.getElementById('btn-delete-gasto');
+
+            // Modal Categorias
+            const btnGerenciarCategorias = document.getElementById('btn-gerenciar-categorias');
+            const modalCategorias = document.getElementById('modal-categorias');
+            const modalBackdropCategorias = document.getElementById('modal-backdrop-categorias');
+            const btnFecharCategorias = document.getElementById('btn-fechar-categorias');
+            const formAddCategoria = document.getElementById('form-add-categoria');
+            const inputNovaCategoria = document.getElementById('nova-categoria');
+            const listaCategoriasEl = document.getElementById('lista-categorias');
+            const categoriaErro = document.getElementById('categoria-erro');
+
+            // Modal Reset
+            const modalConfirmReset = document.getElementById('modal-confirm-reset');
+            const modalBackdropReset = document.getElementById('modal-backdrop-reset');
+            const btnCancelReset = document.getElementById('btn-cancel-reset');
+            const btnConfirmReset = document.getElementById('btn-confirm-reset');
+
+
+            // --- Estado do Aplicativo ---
+            let gastos = [];
+            let rendaMensal = 0;
+            let categorias = [];
+            let filtroMes = new Date().getMonth(); // Mês atual (0-11)
+            let filtroAno = new Date().getFullYear(); // Ano atual
+            let graficoChart;
+
+            // Chave para o LocalStorage
+            const APP_KEY = 'controleGastosApp_v2'; // v2 para evitar conflito com dados antigos
+
+            // Categorias Padrão
+            const CATEGORIAS_PADRAO = [
+                'Alimentação', 'Transporte', 'Moradia', 'Lazer', 'Saúde', 'Outros'
+            ];
+
+            // Cores para o gráfico (consistentes por categoria)
+            // Função para gerar cores (para categorias dinâmicas)
+            const coresCategorias = {};
+            const coresBordas = {};
+            
+            const gerarCor = (str) => {
+                let hash = 0;
+                for (let i = 0; i < str.length; i++) {
+                    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+                }
+                let cor = '#';
+                for (let i = 0; i < 3; i++) {
+                    let value = (hash >> (i * 8)) & 0xFF;
+                    cor += ('00' + value.toString(16)).substr(-2);
+                }
+                return cor;
+            };
+
+            const atualizarCoresCategorias = () => {
+                categorias.forEach(cat => {
+                    if (!coresCategorias[cat]) {
+                        const corBase = gerarCor(cat);
+                        coresCategorias[cat] = `${corBase}CC`; // 80% opacidade
+                        coresBordas[cat] = `${corBase}FF`;   // 100% opacidade
+                    }
+                });
+            };
+            
+
+            // --- Funções Principais ---
+
+            // Função para formatar moeda (BRL)
+            const formatarMoeda = (valor) => {
+                return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            };
+            
+            // Função para formatar data (DD/MM/YYYY)
+            const formatarData = (dataStr) => {
+                // dataStr está no formato YYYY-MM-DD
+                if (!dataStr) return ''; // Retorna vazio se não houver data
+                const [ano, mes, dia] = dataStr.split('-');
+                return `${dia}/${mes}/${ano}`;
+            };
+            
+            // Função para obter data de hoje no formato YYYY-MM-DD
+            const getHoje = () => {
+                return new Date().toISOString().split('T')[0];
+            };
+
+            // Função para atualizar a UI (Total, Lista e Gráfico)
+            const atualizarUI = () => {
+                const gastosFiltrados = getGastosFiltrados();
+                atualizarTotal(gastosFiltrados);
+                atualizarSaldo(gastosFiltrados);
+                renderizarListaGastos(gastosFiltrados);
+                atualizarGrafico(gastosFiltrados);
+            };
+            
+            // Retorna a lista de gastos filtrada pelo mês/ano
+            const getGastosFiltrados = () => {
+                return gastos.filter(gasto => {
+                    // new Date(gasto.data) pode ter problemas de fuso.
+                    // Adicionar T00:00:00 para tratar como hora local.
+                    const dataGasto = new Date(`${gasto.data}T00:00:00`); 
+                    return dataGasto.getMonth() === filtroMes && dataGasto.getFullYear() === filtroAno;
+                });
+            };
+
+            // 1. Atualizar o Total
+            const atualizarTotal = (gastosFiltrados) => {
+                const total = gastosFiltrados.reduce((acc, gasto) => acc + gasto.valor, 0);
+                totalDisplay.textContent = formatarMoeda(total);
+            };
+
+            // 2. Atualizar o Saldo
+            const atualizarSaldo = (gastosFiltrados) => {
+                const totalGastos = gastosFiltrados.reduce((acc, gasto) => acc + gasto.valor, 0);
+                const saldo = rendaMensal - totalGastos;
+                saldoDisplay.textContent = formatarMoeda(saldo);
+
+                // Mudar a cor com base no saldo
+                saldoDisplay.classList.remove('text-green-600', 'text-red-600', 'text-gray-700');
+                if (saldo > 0) {
+                    saldoDisplay.classList.add('text-green-600');
+                } else if (saldo < 0) {
+                    saldoDisplay.classList.add('text-red-600');
+                } else {
+                    saldoDisplay.classList.add('text-gray-700');
+                }
+            };
+
+            // 3. Renderizar a Lista de Gastos
+            const renderizarListaGastos = (gastosFiltrados) => {
+                // Limpa a lista
+                listaGastosEl.innerHTML = ''; 
+                
+                if (gastosFiltrados.length === 0) {
+                    listaGastosEl.appendChild(listaVaziaEl);
+                } else {
+                    // Adiciona cada gasto na lista (do mais novo para o mais antigo)
+                    gastosFiltrados.sort((a, b) => new Date(b.data) - new Date(a.data)); // Ordena por data
+                    
+                    gastosFiltrados.forEach(gasto => {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center p-3 bg-gray-50 rounded-lg border border-gray-200 border-l-4';
+                        
+                        // Cor da categoria
+                        const cor = coresCategorias[gasto.categoria] || coresCategorias['Outros'];
+                        li.style.borderColor = cor; // Cor da borda
+                        li.dataset.id = gasto.id; // Data attribute para identificar o gasto
+
+                        li.innerHTML = `
+                            <div class="flex items-center overflow-hidden mr-2">
+                                <div class="ml-2 flex-grow overflow-hidden">
+                                    <span class="font-medium text-gray-800 block truncate" title="${gasto.descricao}">${gasto.descricao}</span>
+                                    <span class="block text-sm text-gray-500">${gasto.categoria} • ${formatarData(gasto.data)}</span>
+                                </div>
+                            </div>
+                            <div class="flex-shrink-0 flex items-center gap-2">
+                                <span class="font-semibold text-red-600">${formatarMoeda(gasto.valor)}</span>
+                                <button class="btn-edit p-1 text-gray-400 hover:text-blue-600 transition-colors" title="Editar Gasto">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                        <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        `;
+                        listaGastosEl.appendChild(li);
+                    });
+                }
+            };
+            
+            // 4. Atualizar o Gráfico
+            const atualizarGrafico = (gastosFiltrados) => {
+                // Agrupar gastos por categoria
+                const gastosPorCategoria = gastosFiltrados.reduce((acc, gasto) => {
+                    if (!acc[gasto.categoria]) {
+                        acc[gasto.categoria] = 0;
+                    }
+                    acc[gasto.categoria] += gasto.valor;
+                    return acc;
+                }, {});
+
+                const labels = Object.keys(gastosPorCategoria);
+                const data = Object.values(gastosPorCategoria);
+                const backgroundColors = labels.map(label => coresCategorias[label] || coresCategorias['Outros']);
+                const borderColors = labels.map(label => coresBordas[label] || coresBordas['Outros']);
+                
+                // Se o gráfico não existe, cria
+                if (!graficoChart) {
+                    graficoChart = new Chart(ctx, {
+                        type: 'doughnut', // Tipo pizza (rosquinha)
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Gastos por Categoria',
+                                data: data,
+                                backgroundColor: backgroundColors,
+                                borderColor: borderColors,
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false, // Permite que o gráfico se ajuste ao contêiner
+                            plugins: {
+                                legend: {
+                                    position: 'bottom', // Legenda na parte inferior
+                                    labels: {
+                                        padding: 20,
+                                        boxWidth: 12,
+                                        font: {
+                                            size: 14
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    // Se já existe, apenas atualiza os dados
+                    graficoChart.data.labels = labels;
+                    graficoChart.data.datasets[0].data = data;
+                    graficoChart.data.datasets[0].backgroundColor = backgroundColors;
+                    graficoChart.data.datasets[0].borderColor = borderColors;
+                    graficoChart.update();
+                }
+            };
+            
+            // 5. Popular os Filtros de Data
+            const popularFiltrosData = () => {
+                // Popular Meses
+                const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+                filtroMesEl.innerHTML = '';
+                meses.forEach((mes, index) => {
+                    filtroMesEl.innerHTML += `<option value="${index}">${mes}</option>`;
+                });
+                
+                // Popular Anos (ex: últimos 5 anos + ano atual + próximos 2 anos, para flexibilidade)
+                filtroAnoEl.innerHTML = '';
+                const anoAtual = new Date().getFullYear();
+                for (let i = anoAtual + 2; i >= anoAtual - 5; i--) {
+                    filtroAnoEl.innerHTML += `<option value="${i}">${i}</option>`;
+                }
+                
+                // Definir valores padrão
+                filtroMesEl.value = filtroMes;
+                filtroAnoEl.value = filtroAno;
+            };
+
+            // 6. Popular os Selects de Categoria
+            const popularSelectsCategoria = () => {
+                // Salva os valores selecionados (se houver)
+                const valForm = selectCategoria.value;
+                const valEdit = inputEditCategoria.value;
+
+                selectCategoria.innerHTML = '<option value="" disabled selected>Escolha uma categoria...</option>';
+                inputEditCategoria.innerHTML = ''; // Sem "Escolha..." no edit
+
+                categorias.forEach(cat => {
+                    selectCategoria.innerHTML += `<option value="${cat}">${cat}</option>`;
+                    inputEditCategoria.innerHTML += `<option value="${cat}">${cat}</option>`;
+                });
+                
+                // Restaura os valores, se existirem na nova lista de categorias
+                if (categorias.includes(valForm)) {
+                    selectCategoria.value = valForm;
+                } else {
+                    selectCategoria.value = ""; // Reseta se a categoria não existe mais
+                }
+                if (categorias.includes(valEdit)) {
+                    inputEditCategoria.value = valEdit;
+                } else {
+                     inputEditCategoria.value = categorias[0] || ''; // Seleciona a primeira ou vazio
+                }
+            };
+
+            // --- Funções de Persistência (LocalStorage) ---
+
+            const salvarDados = () => {
+                const appData = {
+                    gastos: gastos,
+                    renda: rendaMensal,
+                    categorias: categorias
+                };
+                localStorage.setItem(APP_KEY, JSON.stringify(appData));
+            };
+
+            const carregarDados = () => {
+                const appData = JSON.parse(localStorage.getItem(APP_KEY));
+                if (appData) {
+                    gastos = appData.gastos || [];
+                    rendaMensal = appData.renda || 0;
+                    // Se houver categorias salvas, usa, senão usa as padrão
+                    categorias = appData.categorias && appData.categorias.length > 0 ? appData.categorias : [...CATEGORIAS_PADRAO];
+                } else {
+                    // Se não houver dados, usa os padrões
+                    categorias = [...CATEGORIAS_PADRAO];
+                }
+                
+                inputRenda.value = rendaMensal > 0 ? rendaMensal : '';
+                atualizarCoresCategorias();
+                popularFiltrosData();
+                popularSelectsCategoria();
+            };
+            
+            // --- Funções do Modal de Edição ---
+
+            const abrirModalEdicao = (id) => {
+                const gasto = gastos.find(g => g.id === id);
+                if (!gasto) return;
+                
+                formEditErro.classList.add('hidden'); // Limpa erro
+                inputEditId.value = gasto.id;
+                inputEditDescricao.value = gasto.descricao;
+                inputEditValor.value = gasto.valor;
+                inputEditData.value = gasto.data; // Data já está em YYYY-MM-DD
+                inputEditCategoria.value = gasto.categoria;
+                
+                modalEdit.classList.remove('hidden');
+            };
+
+            const fecharModalEdicao = () => {
+                modalEdit.classList.add('hidden');
+            };
+
+            const salvarEdicao = (e) => {
+                e.preventDefault();
+                
+                const id = parseInt(inputEditId.value);
+                const descricao = inputEditDescricao.value.trim();
+                const valor = parseFloat(inputEditValor.value);
+                const data = inputEditData.value;
+                const categoria = inputEditCategoria.value;
+
+                if (!descricao || isNaN(valor) || valor <= 0 || !data || !categoria) {
+                    formEditErro.textContent = "Por favor, preencha todos os campos.";
+                    formEditErro.classList.remove('hidden');
+                    return;
+                }
+                
+                formEditErro.classList.add('hidden');
+                
+                // Encontrar o índice e atualizar
+                const index = gastos.findIndex(g => g.id === id);
+                if (index > -1) {
+                    gastos[index] = { id, descricao, valor, data, categoria };
+                    salvarDados();
+                    atualizarUI();
+                    fecharModalEdicao();
+                }
+            };
+
+            const excluirGasto = () => {
+                const id = parseInt(inputEditId.value);
+                gastos = gastos.filter(g => g.id !== id);
+                
+                salvarDados();
+                atualizarUI();
+                fecharModalEdicao();
+            };
+            
+            // --- Funções Modal Categorias ---
+            
+            const abrirModalCategorias = () => {
+                renderizarListaCategorias();
+                categoriaErro.classList.add('hidden');
+                modalCategorias.classList.remove('hidden');
+            };
+            
+            const fecharModalCategorias = () => {
+                modalCategorias.classList.add('hidden');
+            };
+            
+            const renderizarListaCategorias = () => {
+                listaCategoriasEl.innerHTML = '';
+                if(categorias.length === 0) {
+                    listaCategoriasEl.innerHTML = '<li class="text-gray-500 text-center">Nenhuma categoria.</li>';
+                    return;
+                }
+                categorias.forEach(cat => {
+                    const li = document.createElement('li');
+                    li.className = 'flex justify-between items-center p-2 bg-gray-100 rounded-md';
+                    li.innerHTML = `
+                        <span>${cat}</span>
+                        <button data-categoria="${cat}" class="btn-delete-cat p-1 text-red-400 hover:text-red-600 transition-colors" title="Excluir Categoria">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    `;
+                    listaCategoriasEl.appendChild(li);
+                });
+            };
+
+            const adicionarCategoria = (e) => {
+                e.preventDefault();
+                const nomeCat = inputNovaCategoria.value.trim();
+                
+                if (!nomeCat) {
+                    categoriaErro.textContent = "Nome não pode estar vazio.";
+                    categoriaErro.classList.remove('hidden');
+                    return;
+                }
+                if (categorias.find(c => c.toLowerCase() === nomeCat.toLowerCase())) {
+                    categoriaErro.textContent = "Categoria já existe.";
+                    categoriaErro.classList.remove('hidden');
+                    return;
+                }
+                
+                categoriaErro.classList.add('hidden');
+                categorias.push(nomeCat);
+                atualizarCoresCategorias();
+                salvarDados();
+                popularSelectsCategoria();
+                renderizarListaCategorias();
+                inputNovaCategoria.value = '';
+            };
+            
+            const excluirCategoria = (e) => {
+                const btn = e.target.closest('.btn-delete-cat');
+                if (!btn) return;
+                
+                const nomeCat = btn.dataset.categoria;
+                
+                // Não permite excluir categoria se houver gastos associados
+                const gastosComCategoria = gastos.filter(g => g.categoria === nomeCat);
+                if (gastosComCategoria.length > 0) {
+                    categoriaErro.textContent = `Não é possível excluir. Há ${gastosComCategoria.length} gasto(s) associado(s) a esta categoria.`;
+                    categoriaErro.classList.remove('hidden');
+                    return;
+                }
+
+                if (categorias.length <= 1) { // Garante que sempre haja pelo menos uma categoria
+                    categoriaErro.textContent = "Deve haver pelo menos uma categoria.";
+                    categoriaErro.classList.remove('hidden');
+                    return;
+                }
+                
+                categorias = categorias.filter(c => c !== nomeCat);
+                salvarDados();
+                popularSelectsCategoria();
+                renderizarListaCategorias();
+                atualizarUI(); // Atualiza UI principal caso a categoria excluída estivesse em uso no filtro, etc.
+            };
+
+            // --- Funções Modal Reset ---
+            const abrirModalReset = () => modalConfirmReset.classList.remove('hidden');
+            const fecharModalReset = () => modalConfirmReset.classList.add('hidden');
+            const confirmarReset = () => {
+                localStorage.removeItem(APP_KEY);
+                location.reload(); // Recarrega a página para reiniciar o app
+            };
+
+            // --- Função Exportar PDF ---
+            const exportarPDF = () => {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+                const titulo = `Relatório de Gastos - ${meses[filtroMes]}/${filtroAno}`;
+                
+                doc.setFontSize(16);
+                doc.text(titulo, 14, 22);
+
+                const gastosParaTabela = getGastosFiltrados().map(gasto => [
+                    formatarData(gasto.data),
+                    gasto.descricao,
+                    gasto.categoria,
+                    formatarMoeda(gasto.valor)
+                ]);
+
+                // Adicionar a tabela
+                doc.autoTable({
+                    startY: 30,
+                    head: [['Data', 'Descrição', 'Categoria', 'Valor']],
+                    body: gastosParaTabela,
+                    theme: 'striped',
+                    headStyles: { fillColor: [60, 140, 250] }, // Azul
+                    styles: {
+                        font: 'Inter', // Usar fonte Inter (se carregada globalmente pelo navegador ou via jsPDF addFont)
+                        fontSize: 10,
+                        cellPadding: 3
+                    },
+                    columnStyles: {
+                        0: {cellWidth: 25}, // Data
+                        1: {cellWidth: 'auto'}, // Descrição (auto)
+                        2: {cellWidth: 30}, // Categoria
+                        3: {cellWidth: 30, halign: 'right'} // Valor (alinha à direita)
+                    }
+                });
+
+                // Adicionar totais
+                const finalY = doc.autoTable.previous.finalY + 10; // Pega a posição final da tabela
+                doc.setFontSize(12);
+                doc.text(`Total de Gastos: ${totalDisplay.textContent}`, 14, finalY);
+                doc.text(`Saldo Restante: ${saldoDisplay.textContent}`, 14, finalY + 7);
+
+                doc.save(`gastos_${meses[filtroMes].toLowerCase()}_${filtroAno}.pdf`);
+            };
+
+
+            // --- Event Listeners ---
+
+            // Event Listener para o formulário de Renda
+            formRenda.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const novaRenda = parseFloat(inputRenda.value);
+
+                if (!isNaN(novaRenda) && novaRenda >= 0) {
+                    rendaMensal = novaRenda;
+                    salvarDados();
+                    atualizarUI();
+                    inputRenda.classList.add('border-green-500');
+                    setTimeout(() => inputRenda.classList.remove('border-green-500'), 1500);
+                } else {
+                    inputRenda.classList.add('border-red-500');
+                    setTimeout(() => inputRenda.classList.remove('border-red-500'), 1500);
+                }
+            });
+
+            // Event Listener para o formulário de Gasto
+            formGasto.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const descricao = inputDescricao.value.trim();
+                const valor = parseFloat(inputValor.value);
+                const data = inputData.value || getHoje(); // Usa data de hoje se vazio
+                const categoria = selectCategoria.value;
+
+                // Validação
+                if (!descricao || isNaN(valor) || valor <= 0 || !categoria || !data) {
+                    formErro.textContent = "Por favor, preencha todos os campos.";
+                    formErro.classList.remove('hidden');
+                    return;
+                }
+                
+                formErro.classList.add('hidden');
+                
+                const novoGasto = {
+                    id: Date.now(), // ID simples
+                    descricao,
+                    valor,
+                    data,
+                    categoria
+                };
+                
+                gastos.push(novoGasto);
+                salvarDados();
+                
+                // Se o gasto foi adicionado no mês/ano atual, atualiza a UI
+                const dataGastoObj = new Date(`${data}T00:00:00`);
+                if (dataGastoObj.getMonth() === filtroMes && dataGastoObj.getFullYear() === filtroAno) {
+                    atualizarUI();
+                } else {
+                    // Se o gasto não é do mês/ano atual, apenas salva e limpa o formulário
+                    // sem forçar a atualização da UI principal (que não mudaria)
+                    formGasto.reset();
+                    inputData.value = getHoje(); 
+                    selectCategoria.value = ""; 
+                    inputDescricao.focus();
+                }
+                
+            });
+            
+            // Event Listeners dos Filtros
+            filtroMesEl.addEventListener('change', (e) => {
+                filtroMes = parseInt(e.target.value);
+                atualizarUI();
+            });
+            filtroAnoEl.addEventListener('change', (e) => {
+                filtroAno = parseInt(e.target.value);
+                atualizarUI();
+            });
+            
+            // Event Listener para a lista (Delegação de Evento)
+            listaGastosEl.addEventListener('click', (e) => {
+                const editButton = e.target.closest('.btn-edit');
+                if (editButton) {
+                    const li = editButton.closest('li');
+                    const id = parseInt(li.dataset.id);
+                    abrirModalEdicao(id);
+                }
+            });
+            
+            // Event Listeners do Modal Edição
+            formEdit.addEventListener('submit', salvarEdicao);
+            btnCancelEdit.addEventListener('click', fecharModalEdicao);
+            modalBackdropEdit.addEventListener('click', fecharModalEdicao);
+            btnDeleteGasto.addEventListener('click', excluirGasto);
+
+            // Event Listeners do Modal Categorias
+            btnGerenciarCategorias.addEventListener('click', abrirModalCategorias);
+            btnFecharCategorias.addEventListener('click', fecharModalCategorias);
+            modalBackdropCategorias.addEventListener('click', fecharModalCategorias);
+            formAddCategoria.addEventListener('submit', adicionarCategoria);
+            listaCategoriasEl.addEventListener('click', excluirCategoria);
+            
+            // Event Listeners do Modal Reset
+            btnLimparDados.addEventListener('click', abrirModalReset);
+            btnCancelReset.addEventListener('click', fecharModalReset);
+            modalBackdropReset.addEventListener('click', fecharModalReset);
+            btnConfirmReset.addEventListener('click', confirmarReset);
+
+            // Event Listener para Exportar PDF
+            btnExportarPdf.addEventListener('click', exportarPDF);
+
+            // --- Inicialização ---
+            carregarDados();
+            inputData.value = getHoje(); // Define a data de hoje no formulário
+            atualizarUI(); // Renderiza a UI com os dados do filtro atual
+        });
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(registration => {
+                        console.log('Service Worker registrado com sucesso!');
+                    })
+                    .catch(error => {
+                        console.log('Falha ao registrar Service Worker:', error);
+                    });
+            });
+        }
+    </script>
+    </body>
+</html>
